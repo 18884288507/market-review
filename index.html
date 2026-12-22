@@ -295,6 +295,16 @@ body.bigg #palm.stacked .stackGuide{position:relative;top:0}
 #palm.stacked .stackGuide{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #palm.stacked #pLabels{margin:0;flex-wrap:wrap;max-width:56%}
 }
+/* Narrow WeChat viewports: keep the action tappable while status wraps. */
+#liveState>span{min-width:0;line-height:1.55;overflow-wrap:anywhere;text-wrap:pretty}
+#liveState button{flex:none;white-space:nowrap;touch-action:manipulation;min-width:6em}
+#liveState.checking{background:#eaf2ff;color:#184b96}
+#liveState.checking button{opacity:1;cursor:progress}
+@media(max-width:600px){
+ #liveState{gap:8px;padding:5px 8px}
+ #liveState button{min-height:40px;padding-inline:10px;font-size:13px}
+}
+
 </style>
 </head>
 <body><div id="gate"><div class="welcome">
@@ -375,7 +385,8 @@ window.startReview = function(D){
 'use strict';
 
 const names=['传音控股','华东数控','双股对照'],codes=['688036.SH','002248.SZ'],short=['传音','华东'],firm=['#185bdf','#7546cf','#175fcb'],tint=['#eef5ff','#f5efff','#f0f8ff'];
-const H=D[0].prices, END=H.length-1,dates=H.map(z=>z.d),indexDay=md=>dates.indexOf('2026-'+md),$=id=>document.getElementById(id),
+let H=D[0].prices, END=H.length-1,dates=H.map(z=>z.d);
+const indexDay=md=>dates.indexOf('2026-'+md),$=id=>document.getElementById(id),
 ico=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>',
 sf=(v,n=2)=>v==null||!Number.isFinite(v)?'—':v.toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n}),
 pct=(v,n=2)=>v==null?'—':sf(v,n)+'%',sg=(v,n=2)=>v==null?'—':(v>0?'+':'')+sf(v,n),
@@ -401,7 +412,8 @@ refPrice=()=>bench==='sse'?3968.84:4629.94,
 prev=(i,k)=>k===0?[66.16,11.53][i]:at(i,k-1).c,
 windowBase=()=>['summer','aug','dec','all','last'].includes(range)?left-1:left,
 rel=(v,b)=>100*(v/b-1);
-const eventData=D.flatMap((q,i)=>q.events.map(([dt,title,body,id])=>({i,dt,title,body,id,j:indexDay(dt),kind:/业绩|一季报|半年报|三季报|季度末|年报/.test(title)?'report':/涨停|跌停|换手|放量|高点|低点|带宽|收窄|研究截止|价格处于|背离|反弹|复市|股价上涨/.test(title)?'trade':id>=0?'business':'trade'}))).sort((a,b)=>a.j-b.j||a.i-b.i);
+const buildEvents=()=>D.flatMap((q,i)=>q.events.map(([dt,title,body,id])=>({i,dt,title,body,id,j:indexDay(dt),kind:/业绩|一季报|半年报|三季报|季度末|年报/.test(title)?'report':/涨停|跌停|换手|放量|高点|低点|带宽|收窄|研究截止|价格处于|背离|反弹|复市|股价上涨/.test(title)?'trade':id>=0?'business':'trade'}))).sort((a,b)=>a.j-b.j||a.i-b.i);
+let eventData=buildEvents();
 const headings={trade:'交易异动',report:'业绩与财报',business:'行业与公告'};
 const filteredEvents=()=>eventData.filter(e=>mode===2||e.i===mode);
 const fwd=(i,n,j=day)=>at(i,j)['f'+n],idxFwd=(j,n=horizon)=>H[j][bpre()+n],labels=['全部样本','70% 成本带较前日收窄','70% 成本带较 20 日前收窄','90% 成本带较 20 日前收窄','收盘位置在前 120 日下方 30%','成交量高于前 5 日均量','收盘高于估算成本中位数','低位且 70% 成本带较 20 日前收窄','Wind 复算 70% 成本带较 20 日前收窄'];
@@ -832,7 +844,7 @@ $('jumpDetails').onclick=()=>{ $('details').scrollIntoView({block:'start'}) };
 $('jumpCost').onclick=()=>{ group='cost';move(day,true); document.querySelector('.charthead').scrollIntoView({block:'start'}) };
 $('jumpStats').onclick=()=>{ $('reports').scrollIntoView({block:'start'}) };
 $('backChart').onclick=()=>document.querySelector('.tools').scrollIntoView({block:'start'});
-const n=END+1;
+let n=END+1;
 const mediaPhone=window.matchMedia('(max-width:1020px),(pointer:coarse) and (max-width:1280px)');
 let isPhone=mediaPhone.matches, metric='all',expanded=false,oldScroll=0,phoneGeo=null,selectedRange='last',avoidClick=0;
 function mobileFallback(){return 'all'}
@@ -1231,6 +1243,34 @@ initPhone();
 
 chooseStock(0);nav();if(location.hash&&$(location.hash.slice(1)))requestAnimationFrame(()=>$(location.hash.slice(1)).scrollIntoView());
 
+// Keep the existing controls and handlers. Replace the data only after the
+// new batch passes validation, without asking the browser to fetch it again.
+function useBatch(data,view){
+ D=data;H=D[0].prices;n=H.length;END=n-1;dates=H.map(z=>z.d);
+ eventData=buildEvents();
+ ({day,left,right}=view);
+ stackCache=null;geo=null;phoneGeo=null;dragging=false;
+ $('date').innerHTML=list(0,END);
+ chooseStock(mode);
+}
+return function replaceBatch(next){
+ const before={day,left,right},previous=D;
+ const nextDates=next[0].prices,delta=nextDates.length-n;
+ if(delta<0||dates.some((d,i)=>nextDates[i].d!==d))throw Error('alignment');
+ const view={day,left,right};
+ if(right===END){
+  view.right+=delta;
+  if(day===END)view.day+=delta;
+  // Fixed-length windows follow the last bar. Preserve a historical cursor.
+  if(!['all','dec'].includes(range)){
+   view.left=Math.min(left+delta,view.day);
+   view.right=view.left+(right-left);
+  }
+ }
+ try{useBatch(next,view)}
+ catch(e){useBatch(previous,before);throw Error('render')}
+};
+
 };
 </script><script>
 (async function(){
@@ -1243,8 +1283,7 @@ const utf=s=>new TextEncoder().encode(s);
 const name='review-link-v1';
 const secret=new URLSearchParams(location.hash.slice(1)).get('view');
 const canShare=secret&&/^[A-Za-z0-9_-]{43}$/.test(secret);
-const des=['最近收盘复盘','当日数据及来源'];
-let shown='',busy=false,active=false,key;
+let key;
 retry.onclick=()=>location.reload();
 if(!canShare){
  replaceText('请从完整的专用链接进入','普通网址不含查看凭证。请从原消息中打开完整链接，或把完整链接复制到系统浏览器。');
@@ -1263,47 +1302,141 @@ async function decode(item){
  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(item.iv),additionalData:utf(name+'|'+item.day+'|'+item.rev)},key,un64(item.payload));
  const pack=JSON.parse(new TextDecoder().decode(decoded));
  if(pack.asof!==item.day||pack.codes.join('/')!=='688036.SH/002248.SZ'||pack.data.length!==2)throw Error('date');
- let first=pack.data[0].prices;for(const stock of pack.data){
- if(stock.prices.length!==first.length||first[first.length-1].d!==pack.asof||stock.prices.some((z,i)=>z.d!==first[i].d||!stock.reports[z.q]||stock.reports[z.q].known>z.d))throw Error('alignment')
+ let first=pack.data[0].prices;
+ if(!first.length||first.some((z,i)=>!z.d||(i&&z.d<=first[i-1].d)))throw Error('dates');
+ for(const stock of pack.data){
+ if(!Array.isArray(stock.events)||!Array.isArray(stock.reports)||!Array.isArray(stock.sources)||stock.results?.length!==9)throw Error('shape');
+ if(stock.prices.length!==first.length||first[first.length-1].d!==pack.asof||stock.prices.some((z,i)=>!Number.isFinite(z.c)||z.c<=0||z.d!==first[i].d||!stock.reports[z.q]||stock.reports[z.q].known>z.d))throw Error('alignment')
  }
  return pack
 }
-function paint(pkg,info,old){
- const p=pkg.data[0].prices,asof=pkg.asof;
- document.querySelector('.kicker span').firstChild.nodeValue=p[0].d+' 至 '+asof+'　'+p.length+' 个交易日 ';
- document.querySelector('footer').textContent='数据截至 '+asof+' 收盘。Wind 与同花顺 iFinD，财报和公告按披露更新。';
- const marker=document.getElementById('liveState');
- marker.innerHTML='';marker.classList.toggle('old',old);
- const a=document.createElement('span');a.textContent=asof+' 收盘　'+info;marker.append(a);
- const b=document.createElement('button');b.textContent='检查更新';b.onclick=()=>load(true); marker.append(b);
- tag.hidden=false;tag.textContent='数据截至 '+asof+'。本机缓存只保存加密版本。';
- if(!active){app.hidden=false;gate.hidden=true;window.startReview(pkg.data);active=true}
-}
-async function load(force){
- if(busy)return;busy=true;
- try{
- let res=null,cache=readCache();
- try{
- const ac=new AbortController();let tid=setTimeout(()=>ac.abort(),10000);
- try{const a=await fetch(new URL('./latest.json?t='+Date.now(),location.href),{cache:'no-store',credentials:'omit',signal:ac.signal,referrerPolicy:'no-referrer'});if(a.ok)res=await a.json()}finally{clearTimeout(tid)}
- }catch{}
- const candidates=[res?.current,cache,res?.previous].filter(Boolean).sort((a,b)=>b.rev-a.rev);
- for(let item of candidates){
-   let pack;try{pack=await decode(item)}catch{continue}
-   const fresh=item===res?.current;
-   if(active&&item.rev>shown){location.reload();return}
-   if(active&&item.rev<shown)continue;
-   shown=item.rev;
-   paint(pack,fresh?(force?'已检查，当前为最新发布版':'已自动加载'):'暂用上次核验版，未获取到更新',!fresh);
-   if(fresh)keep(item);return
+// Never send the private fragment or plaintext to the host.
+const marker=document.getElementById('liveState');
+const label=document.createElement('span'),button=document.createElement('button');
+button.type='button';button.id='checkUpdate';button.onclick=()=>load(true);
+let mounted=false,displayed=null,replaceBatch=null,checking=false,stale=false,lastFinished=0;
+const clock=()=>new Date().toTimeString().slice(0,8);
+function announce(text,phase='ready'){
+ const pending=phase==='busy';
+ if(!displayed){
+  if(pending){msg.textContent=text;tip.textContent='正在读取发布文件，请稍候。';retry.hidden=true}
+  else replaceText('暂时无法显示复盘数据',text);
+  return
  }
- if(!active)replaceText('暂时无法读取复盘数据',res?'请核对专用链接是否完整。':'未取得在线版本，请检查网络后重试。');
- else document.getElementById('liveState').firstElementChild.textContent='未取得新版，继续显示当前数据'
- }catch{if(!active){gate.hidden=false;app.hidden=true;replaceText('暂时无法显示图表','请稍后重试，或用系统浏览器打开。')}}finally{busy=false}
+ stale=phase==='old';
+ marker.classList.toggle('old',stale);
+ marker.classList.toggle('checking',pending);
+ button.disabled=pending;
+ button.textContent=pending?'检查中…':'检查更新';
+ label.textContent=displayed.day+' 收盘　'+text+(pending?'':' · '+clock());
+ if(!mounted){marker.append(label);marker.append(button);mounted=true}
 }
+function older(a,b){return a.day<b.day||(a.day===b.day&&a.rev<b.rev)}
+function same(a,b){return a&&b&&a.v===b.v&&a.day===b.day&&a.rev===b.rev&&a.iv===b.iv&&a.payload===b.payload}
+async function show(item){
+ if(same(item,displayed))return;
+ const pack=await decode(item);
+ if(displayed&&older(item,displayed))throw Error('older');
+ if(displayed){
+  replaceBatch(pack.data);
+ }else{
+  app.hidden=false;gate.hidden=true;
+  try{replaceBatch=window.startReview(pack.data)}
+  catch(e){gate.hidden=false;app.hidden=true;throw Error('render')}
+ }
+ displayed=item;
+ const p=pack.data[0].prices;
+ document.querySelector('.kicker span').firstChild.nodeValue=p[0].d+' 至 '+pack.asof+'　'+p.length+' 个交易日 ';
+ document.querySelector('footer').textContent='数据截至 '+pack.asof+' 收盘。Wind 与同花顺 iFinD，财报和公告按披露更新。';
+ tag.hidden=false;tag.textContent='数据截至 '+pack.asof+'。本机缓存只保存加密版本。';
+ keep(item);
+}
+async function requestData(attempt){
+ // Some embedded browsers lack AbortController or do not abort a stalled body.
+ const ctrl=typeof AbortController==='function'?new AbortController():null;
+ const url=new URL('./latest.json',location.href);
+ if(!attempt)url.searchParams.set('t',String(Date.now()));
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{reject(Error('timeout'));if(ctrl)ctrl.abort()},attempt?20000:15000)
+ });
+ const read=async()=>{
+  const options={credentials:'omit',cache:attempt?'reload':'no-store',referrerPolicy:'no-referrer'};
+  if(ctrl)options.signal=ctrl.signal;
+  const response=await fetch(url,options);
+  if(!response.ok)throw Error('HTTP '+response.status);
+  let json;try{json=await response.json()}catch{throw Error('incomplete')}
+  if(!json||!json.current)throw Error('incomplete');
+  return json
+ };
+ try{return await Promise.race([read(),deadline])}finally{clearTimeout(timer)}
+}
+function reason(e){
+ const s=e&&e.message;
+ if(/^HTTP \d{3}$/.test(s))return '网站返回 '+s;
+ if(s==='incomplete')return '数据文件不完整';
+ if(s==='older')return '网站版本较早';
+ if(s==='render')return '新版图表加载失败';
+ if(s==='verify')return '新版校验失败';
+ if(s==='timeout'||e?.name==='AbortError')return '下载超时';
+ return '未能连接网站'
+}
+async function load(manual=false){
+ if(checking)return;
+ checking=true;
+ const before=displayed;
+ const cached=readCache();
+ let fallback=null,problem='';
+ try{
+  announce('正在检查更新…','busy');
+  for(let attempt=0;attempt<2;attempt++){
+   if(attempt)announce(problem+'，正在重试…','busy');
+   let res;
+   try{res=await requestData(attempt)}
+   catch(e){problem=reason(e)}
+   if(res){
+    const item=res.current;
+    if(res.previous&&(!fallback||older(fallback,res.previous)))fallback=res.previous;
+    if(!displayed&&cached&&older(item,cached)){
+     try{await show(cached)}catch{/* Only authenticated local data can outrank a server reply. */}
+    }
+    try{
+     await show(item);
+     const changed=before&&!same(before,displayed);
+     announce(changed?'已更新':manual?'已是最新发布版':'已自动加载');
+     return
+    }catch(e){
+     problem=['older','render'].includes(e.message)?reason(e):'新版校验失败';
+     if(problem==='新版校验失败'&&!displayed)break
+    }
+   }
+   if(!displayed&&cached){
+    try{await show(cached)}catch{/* An invalid cache is never a valid update. */}
+   }
+   if(typeof navigator!=='undefined'&&navigator.onLine===false){problem='网络已断开';break}
+  }
+  // A previously verified session is kept even if storage is unavailable.
+  for(const item of [cached,fallback].filter(Boolean).sort((a,b)=>older(a,b)?1:-1)){
+   if(displayed&&!older(displayed,item))continue;
+   try{await show(item);break}catch{/* Try the remaining authenticated fallback. */}
+  }
+  if(displayed)announce(problem+'，暂用上次核验版','old');
+  else announce(problem+(problem==='新版校验失败'?'，请核对专用链接。':'，请稍后重试。'),'old')
+ }catch{
+  announce(displayed?'检查失败，保留当前数据':'读取失败，请重试。','old')
+ }finally{
+  checking=false;lastFinished=Date.now();button.disabled=false
+ }
+}
+retry.onclick=()=>load(true);
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');if(!a)return;let t=document.getElementById(a.getAttribute('href').slice(1));if(t){ev.preventDefault();t.scrollIntoView()}},true);
-window.addEventListener('pageshow',e=>{if(e.persisted)load(false)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&active)load(false)});
+function resume(){
+ if(!checking&&document.visibilityState!=='hidden'&&(stale||Date.now()-lastFinished>15000))load(false)
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+window.addEventListener('online',()=>{if(stale||!displayed)resume()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&displayed)resume()});
 await load(false)
+
 })();
 </script></body></html>
