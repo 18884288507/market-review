@@ -427,7 +427,7 @@ function quote(){
  $('jump').value=e?e.i+'-'+e.j:'';
  $('asOf').textContent='所选日期　'+dates[day];
  const bi=windowBase(),ret=i=>rel(at(i,right).c,bi<0?prev(i,0):at(i,bi).c),br=rel(H[right][bench],bi<0?refPrice():H[bi][bench]);
- $('summary').innerHTML='<b>'+ (bi===-1?'2025-12-31':dates[bi])+' 至 '+dates[right]+'</b>'+indices().map(i=>'<span>'+names[i]+'　'+sign(ret(i))+'</span>').join('')+'<span>'+brief()+'　'+sign(br)+'</span>'+(mode===2?'':'<span>相差 <b class="'+tone(ret(mode)-br)+'">'+sg(ret(mode)-br)+' 个百分点</b></span>');
+ $('summary').innerHTML=(mode===0?'<strong style="font-size:16px">传音日 K 与大盘走势</strong>':'')+'<b>'+ (bi===-1?'2025-12-31':dates[bi])+' 至 '+dates[right]+'</b>'+indices().map(i=>'<span>'+names[i]+'　'+sign(ret(i))+'</span>').join('')+'<span>'+brief()+'　'+sign(br)+'</span>'+(mode===2?'':'<span>相差 <b class="'+tone(ret(mode)-br)+'">'+sg(ret(mode)-br)+' 个百分点</b></span>');
  document.querySelectorAll('[data-report]').forEach(r=>{const [i,j]=r.dataset.report.split('-').map(Number);r.classList.toggle('focus',at(i,day).q===j)});
 }
 const section=(name,c,content)=>'<div class="detailsection"><h3 style="--accent:'+c+'">'+name+'</h3>'+content+'</div>';
@@ -461,6 +461,80 @@ function renderDetails(){
  }
 }
 function windowRet(i,j){const b=windowBase();return rel(at(i,j).c,b<0?prev(i,0):at(i,b).c)}
+// 688036 only. Prices and index points stay separate. Coordinates use the
+// original interval-return basis, including the close before the first session.
+function cyBasis(){
+ const j=windowBase();
+ return {date:j<0?'2025-12-31':dates[j],stock:j<0?prev(0,0):at(0,j).c,market:j<0?refPrice():H[j][bench]}
+}
+function cyKey(){
+ return legend(C.r,'传音阳线','blockfill')+legend(C.g,'传音阴线','blockfill')+legend(C.amber,brief(),'dash')
+}
+function cyPanel({L,R,x,top,height,grid,phone=false,labelWidth=90,shade=[]}){
+ const base=cyBasis(),idx=brief(),small=labelWidth<66;
+ const J=Array.from({length:right-left+1},(_,k)=>left+k),dx=(R-L)/J.length;
+ const stock=j=>rel(at(0,j).c,base.stock),market=j=>rel(H[j][bench],base.market);
+ const candles=J.map(j=>{
+  const z=at(0,j);
+  return {o:rel(z.o,base.stock),h:rel(z.h,base.stock),l:rel(z.l,base.stock),c:stock(j),m:market(j),x:x(j)}
+ });
+ const bottom=top+height;
+ const hi=Math.max(0,...candles.map(z=>Math.max(z.h,z.m)));
+ const lo=Math.min(0,...candles.map(z=>Math.min(z.l,z.m)));
+ const span=hi-lo||1,margin=span*.085;
+ const Y=v=>top+height*(hi+margin-v)/(hi-lo+2*margin);
+ const rawStep=span/(phone?4.1:5.3),p=10**Math.floor(Math.log10(rawStep));
+ const step=p*[1,1.25,1.5,2,2.5,3,4,5,6,8,10].find(k=>p*k>=rawStep);
+ const rect=(a,b,w,h,fill,stroke='none',sw=0)=>'<rect x="'+ff(a)+'" y="'+ff(b)+'" width="'+ff(w)+'" height="'+ff(h)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+ const path=(d,color,thick,dash='')=>'<path d="'+d+'" stroke="'+color+'" stroke-width="'+thick+'" fill="none" stroke-linecap="round" stroke-linejoin="round"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>';
+ const ln=(a,b,c,d,col,sw,dash)=>path('M'+ff(a)+' '+ff(b)+'L'+ff(c)+' '+ff(d),col,sw,dash);
+ const tx=(a,b,t,col,size,weight=500,anchor='start')=>'<text x="'+ff(a)+'" y="'+ff(b)+'" font-size="'+ff(size)+'" fill="'+col+'" font-weight="'+weight+'" text-anchor="'+anchor+'">'+t+'</text>';
+ const dot=(a,b,col)=>'<circle cx="'+ff(a)+'" cy="'+ff(b)+'" fill="#fff" r="'+(phone?2.85:3.7)+'" stroke="'+col+'" stroke-width="1.85"/>';
+ let svg='<g data-track="price" data-overlay="benchmark" role="img" aria-label="传音控股日 K 和'+idx+'，累计涨跌幅，按'+base.date+'收盘起算">';
+ for(const [a,b] of shade)if(b>a)svg+=rect(a,top,b-a,height,'#f1f6fe');
+ for(const u of grid)svg+=ln(u,top,u,bottom,'#e1eaf4',.7);
+ const minTick=Math.ceil((lo-margin*.45)/step),maxTick=Math.floor((hi+margin*.45)/step);
+ for(let k=minTick;k<=maxTick;k++){
+  const q=k*step,py=Y(q),label=String(ff(q,step<.1?3:2))+'%';
+  svg+=ln(L,py,R,py,k?'#dee8f2':'#8aa2ba',k?.7:1.1,k?'':'4 4');
+  svg+=tx(L-6,py+3.5,label,k?'#566f8e':'#304a6b',phone?(small?9.6:10.5):11,k?440:620,'end')
+ }
+ const narrow=dx<2,bw=clamp(dx*.645,.5,18);
+ svg+='<g data-series="ohlc">';
+ for(const z of candles){
+  const a=z.x,oy=Y(z.o),cy=Y(z.c),bh=Math.abs(oy-cy),ink=dtcolor(z.c-z.o);
+  svg+=ln(a,Y(z.h),a,Y(z.l),ink,narrow?.62:1.06);
+  if(bh<.52)svg+=ln(a-bw/2,cy,a+bw/2,cy,ink,narrow?.7:1.25);
+  else svg+=rect(a-bw/2,Math.min(oy,cy),bw,bh,z.c>z.o&&bw>1.9?'#fff':ink,ink,narrow?.25:.95)
+ }
+ const d=candles.map((z,k)=>(k?'L':'M')+ff(z.x)+' '+ff(Y(z.m))).join('');
+ const dash=narrow?'3 2.5':'5 3.5';
+ svg+='</g><g data-series="index">'+path(d,'#fff',narrow?2.55:3.7,dash)+path(d,C.amber,narrow?1.48:2.05,dash)+'</g></g>';
+ function focus(j){
+  const a=x(j),q=stock(j),m=market(j),gap=q-m;
+  const row=phone?(small?13.8:16):18,showGap=height>=row*10.25;
+  const y0=top+height/2-(showGap?4.03:2.9)*row+4;
+  const labelSize=phone?(small?10.7:11.8):12.4;
+  const numberSize=phone?(small?12.1:13.2):15.3;
+  const priceSize=phone?(small?10.1:11.25):12.5;
+  const fit=(s,size)=>Math.min(size,(labelWidth-2)/([...s].reduce((units,t)=>units+(t.charCodeAt(0)>255?1:.615),0)));
+  const label=(r,t,c,size,b=500)=>tx(1,y0+row*r,t,c,fit(t,size),b);
+  let out='<g data-readout="cy">';
+  out+=label(0,names[0],'#1a3555',labelSize,700);
+  out+=label(1,sf(at(0,j).c)+' 元','#3d5674',priceSize);
+  out+=label(2.16,sg(q)+'%','#1657bb',numberSize,700);
+  out+=label(3.64,idx,'#895005',labelSize,680);
+  out+=label(4.64,sf(H[j][bench])+' 点','#724f26',priceSize);
+  out+=label(5.8,sg(m)+'%','#af5a00',numberSize,700);
+  if(showGap){
+   out+=label(7.28,'相差 (百分点)','#4e6481',phone?10.2:11.9);
+   out+=label(8.35,sg(gap),'#203c5e',numberSize,660)
+  }
+  return out+dot(a,Y(q),firm[0])+dot(a,Y(m),C.amber)+'</g>'
+ }
+ return {svg,focus,Y,stock,market,candles,base,top,bottom}
+}
+
 function qcor(i){
  if(day<19)return '不足 20 日';
  let x=0,y=0,xx=0,yy=0,xy=0;
@@ -496,7 +570,7 @@ function renderPlot(){if(isPhone){mDraw();return}
  };
  const values=(fn)=>ids.flatMap(i=>J.map(j=>fn(i,j)));
  const degrees=wide?J.filter(j=>j===left||dates[j-1].slice(5,7)!==dates[j].slice(5,7)):J.filter((j,i)=>i%Math.ceil(n*(mob?47:62)/(R-L))===0);
- const dateLabels=()=>{let prev=-80;for(let j of degrees){let a=x(j)-dx/2;if(a>R-17||a-prev<(wide?32:52))continue;prev=a;svg+=text(a+1,y-10,wide?Number(dates[j].slice(5,7))+'月':dates[j].slice(5).replace('-','/'),'#5c7091',mob?10:11,600)}};
+ const dateLabels=()=>{let prev=-80;for(let j of degrees){let a=x(j)-dx/2;if(a>R-(mode===0&&!wide?32:17)||a-prev<(wide?32:52))continue;prev=a;svg+=text(a+1,y-10,wide?Number(dates[j].slice(5,7))+'月':dates[j].slice(5).replace('-','/'),'#5c7091',mob?10:11,600)}};
  function track(nm,unit,h,ab,read,ticks=null){
    const t=y,[lo,hi]=ab,Y=v=>t+h-h*(v-lo)/(hi-lo),wLabel=mob?11:13;
    let shape=(!ticks?(h<90?[hi,(hi+lo)/2,lo]:[hi,(hi*3+lo)/4,(lo+hi)/2,(hi+lo*3)/4,lo]):ticks);
@@ -531,6 +605,13 @@ function renderPlot(){if(isPhone){mDraw();return}
  function bars(Y,fn,baseline,cfn){
   J.forEach((j,i)=>{const q=fn(j),w=Math.min(15,dx*.73),u=x(j);svg+=rec(u-w/2,Math.min(Y(q),Y(baseline)),w,Math.max(.7,Math.abs(Y(q)-Y(baseline))),cfn(j),w>6?.7:0)})
  }
+ let cy=null;
+ if(mode===0){
+  dateLabels();
+  const shade=wide?bands.map(([a,b])=>[x(indexDay(a))-dx/2,x(indexDay(b))+dx/2]):[];
+  cy=cyPanel({L,R,x,top:y,height:clamp(Math.round(.30*w),270,354),grid:degrees.map(j=>x(j)-dx/2),shade,phone:mob,labelWidth:mob?54:91});
+  svg+=cy.svg;y=cy.bottom+22
+ }else{
  if(!dual){
   const moves=j=>at(solo,j),bounds=scale([...values((i,j)=>at(i,j).h),...values((i,j)=>at(i,j).l)],{margin:.015});
   const Y=track('日 K 线','收盘 · 元',mob?169:219,bounds,j=>[[sf(moves(j).c),dtcolor(moves(j).ret)]]);
@@ -542,6 +623,7 @@ function renderPlot(){if(isPhone){mDraw();return}
  }
  const ab=scale([0,...values(windowRet),...J.map(mret)],{margin:.02}),RY=track('区间涨跌','累计 %',dual?(mob?182:216):96,ab,valuePair(windowRet,'%',2,true));
  svg+=rule(L,RY(0),R,RY(0),'#9cacc6',.85,'4 3');curve(RY,mret,C.amber,1.65,'4 3');ids.forEach(i=>curve(RY,j=>windowRet(i,j),firm[i],dual?2.1:1.8,dual&&i===1?'6 2':''));
+ }
  if(group==='market'||group==='all'){
 
   let a= Math.ceil(Math.max(...values((i,j)=>Math.abs(at(i,j).ret)))*1.02);
@@ -593,13 +675,14 @@ function renderPlot(){if(isPhone){mDraw();return}
  y+=41;dateLabels();y+=1;
  let h=y;
  div.innerHTML='<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" aria-label="股价、成交与筹码时间轴"><g>'+svg+'</g><g id="overlay"></g></svg>';
- geo={w,L,R,dx,x,h,ey,Epoints,positions,markers,text,rule,dot,rec};moveMarker()
+ geo={cy,w,L,R,dx,x,h,ey,Epoints,positions,markers,text,rule,dot,rec};moveMarker()
 }
 function moveMarker(){if(isPhone){mDraw();return}
  if(!geo||!$('overlay'))return;
  let {w,L,R,dx,x,h,ey,positions,markers,text,rule,dot,rec}=geo,xx=x(day),mb=w<600;
  let out=rule(xx,23,xx,h-28,'#335c9e',1,'4 3'), tx=clamp(xx,L+27,R-22);
  out+=rec(tx-26,1,52,20,'#1f55b2',5)+text(tx,15,dates[day].slice(5).replace('-','/'),'white',11.5,650,'middle');
+ if(geo.cy)out+=geo.cy.focus(day);
  for(let r of positions){
   let pts=r.read(day);
   pts.forEach(([msg,col],i)=>{out+=text(2,r.y+i*13,msg,col,mb?(String(msg).length>9?8.4:9.6):11.25,650)})
@@ -681,10 +764,11 @@ function move(dayNo,full=false){
   document.querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.range===range)));
   document.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===group)));
   $('slider').min=left;$('slider').max=right;$('startText').textContent=dates[left].slice(5);$('endText').textContent=dates[right].slice(5);
-  $('legend').innerHTML=indices().map(i=>legend(firm[i],names[i],mode===2&&i===1?'dash':'')).join('')+legend(C.amber,brief(),'dash')+
-  (mode===2?'':legend(C.r,'阳线 / 上涨','blockfill')+legend(C.g,'阴线 / 下跌','blockfill'))+
+  $('legend').innerHTML=(mode===0?cyKey()+'<span>纵轴为累计涨跌幅，基准日收盘为 0%</span>':
+  indices().map(i=>legend(firm[i],names[i],mode===2&&i===1?'dash':'')).join('')+legend(C.amber,brief(),'dash')+
+  (mode===2?'':legend(C.r,'阳线 / 上涨','blockfill')+legend(C.g,'阴线 / 下跌','blockfill')))+
   (mode!==2&&['cost','all'].includes(group)?legend('#b5d6ff','70% 成本区间','blockfill')+legend('#ded8fc','90% 成本区间','blockfill'):'');
-  $('chartfoot').textContent=mode===2?'涨跌幅按同一基准日比较。蓝线为传音控股，紫线为华东数控，金色虚线为大盘。季末持股只在各自可用日期更新。点击事件圆点查看对应资料。':'阳线红色、阴线绿色。日涨跌按昨收计算。成本带宽实线为 70%，紫色虚线为 90%。成本区间内，金色虚线为估算中位成本。事件圆点可定位交易日。';
+  $('chartfoot').textContent=(mode===0?'传音日 K 和大盘虚线共用累计涨跌幅坐标。传音开盘、最高、最低、收盘价都相对传音基准日收盘价换算，指数相对同日收盘点位换算。左侧显示所选日的收盘价、指数点位和累计涨跌幅。':'')+(mode===2?'涨跌幅按同一基准日比较。蓝线为传音控股，紫线为华东数控，金色虚线为大盘。季末持股只在各自可用日期更新。点击事件圆点查看对应资料。':'阳线红色、阴线绿色。日涨跌按昨收计算。成本带宽实线为 70%，紫色虚线为 90%。成本区间内，金色虚线为估算中位成本。事件圆点可定位交易日。');
   renderPlot()
  }else moveMarker();
  quote();renderDetails()
@@ -765,7 +849,7 @@ const metricOptions=()=>Object.keys(defs).filter(t=>!(mode===2&&['price','cost']
 function configureMobile(){
  if(!isPhone)return;
  if(!metricOptions().includes(metric))metric=mobileFallback();
- $('pMetric').innerHTML=metricOptions().map(t=>'<option value="'+t+'">'+defs[t][0]+'</option>').join('');
+ $('pMetric').innerHTML=metricOptions().map(t=>'<option value="'+t+'">'+(mode===0&&t==='price'?'日 K 与大盘':defs[t][0])+'</option>').join('');
  $('pMetric').value=metric;
  $('pDate').innerHTML=dates.map((d,i)=>'<option value="'+i+'">'+d.slice(5).replace('-',' / ')+'</option>').join('');
  $('pJump').innerHTML=$('jump').innerHTML;
@@ -834,24 +918,29 @@ function stackLayout(all){
 function drawStack(){
  const node=$('touchGraph'),w=node.clientWidth;
  if(!isPhone||!w)return;
- const key=[w,mode,bench,range,left,right,expanded].join('/');
+ const key=[w,mode,bench,range,left,right,expanded,metric].join('/');
  if(!stackCache||stackCache.key!==key||!$('stackSelection')){
   stackCache=paintStack(node,w,key);
  }
  const g=stackCache;
  phoneGeo={L:g.L*g.ratio,R:g.R*g.ratio,dx:g.dx*g.ratio,w,left,right,X:j=>g.X(j)*g.ratio};
- $('pMode').textContent=names[mode]+' · '+dates[day].slice(0,4);
- $('pRange').value=selectedRange;$('pMetric').value='all';$('pDate').value=String(day);$('pBench').value=bench;
+ $('pMode').textContent=mode===0?'传音日 K 与大盘走势':names[mode]+' · '+dates[day].slice(0,4);
+ $('pRange').value=selectedRange;$('pMetric').value=metric;$('pDate').value=String(day);$('pBench').value=bench;
  const ev=filteredEvents().find(e=>e.j===day);
  $('pJump').value=ev?ev.i+'-'+ev.j:'';
  $('pDays').textContent=dates[left].slice(5).replace('-','/')+' 至 '+dates[right].slice(5).replace('-','/')+' · '+(right-left+1)+' 日';
  $('pIn').disabled=(right-left+1)<=5;$('pOut').disabled=(right-left+1)===n;$('pNext').disabled=day===END;$('pPrev').disabled=!day;
- $('pLabels').innerHTML=indices().map(i=>legend(firm[i],names[i],mode===2&&i===1?'dash':'')).join('')+legend(C.amber,brief(),'dash');
+ $('pLabels').innerHTML=mode===0?cyKey():indices().map(i=>legend(firm[i],names[i],mode===2&&i===1?'dash':'')).join('')+legend(C.amber,brief(),'dash');
  $('pRead').textContent='';
+ if(mode===0&&metric==='price'){
+  const z=at(0,day);
+  $('pRead').textContent='开 '+sf(z.o)+'　高 '+sf(z.h)+'　低 '+sf(z.l)+'　换手 '+pct(z.turn)
+ }
  const x=g.X(day),t=clamp(x,g.L+22,g.R-22);
  let buf=g.path(g.guides.map(([a,b])=>'M'+ff(x)+' '+ff(a)+'V'+ff(b)).join(' '),'#365c9a',.92,'3 3');
  buf+=g.rect(t-24,1,48,21,'#23599e',4)+g.text(t,16,dates[day].slice(5).replace('-','/'),'#fff',11.6,660,'middle');
  for(const track of g.tracks){
+  if(track.cy){buf+=track.cy.focus(day);continue}
   track.joins.forEach((line,i)=>{
    let v=line.read(day),ink=line.ink;
    if(!line.extra){
@@ -884,7 +973,8 @@ function paintStack(node,screenWidth,key){
  const ln=(x,y,xx,yy,col='#dbe4f0',sw=.7,dash='')=>path('M'+ff(x)+' '+ff(y)+'L'+ff(xx)+' '+ff(yy),col,sw,dash);
  const labels={price:['日 K 线','收盘 / 元'],performance:['区间涨跌','累计 %'],ret:['日涨跌幅','较前收 %'],vol:['成交量','万股'],v5:['放量倍数','前 5 日均量'],turn:['换手率','%'],pos:['收盘位置','低位 ≤ 30%'],amt:['成交额','亿元'],u:['70% 带宽','越小越集中'],v:['90% 带宽','越小越集中'],cost:['成本区间','收盘 / 元'],sh:['单日收窄','70% 成本带'],sh20:['20 日收窄','70% 成本带'],sh90:['20 日收窄','90% 成本带'],delta:['中位偏离','收盘对成本'],ip:['机构占比','筛选口径 %'],sp:['社保组合','111 和 113'],tp:['流通前十','占流通股 %'],hh:['股东户数','户'],avg:['户均持股','股'],rg:['营收同比','累计 %'],ng:['归母同比','累计 %'],cg:['扣非同比','累计 %'],ocf:['经营净现金流','亿元']};
  const shades={u:C.blue,v:C.purple,v5:C.purple,turn:C.teal,pos:C.sky,ip:C.blue,sp:C.teal,tp:C.purple,hh:'#b36411',avg:C.sky,rg:C.blue,ng:C.pink,cg:C.teal,sh:C.teal,sh20:C.teal,sh90:C.purple,delta:C.purple,ocf:C.purple};
- const order=['price','performance','ret','vol','v5','turn','pos','amt','u','v','cost','sh','sh20','sh90','delta','ip','sp','tp','hh','avg','rg','ng','cg','ocf'].filter(k=>metricOptions().includes(k));
+ const order=['price','performance','ret','vol','v5','turn','pos','amt','u','v','cost','sh','sh20','sh90','delta','ip','sp','tp','hh','avg','rg','ng','cg','ocf'].filter(k=>metricOptions().includes(k)&&
+   (mode!==0||(k!=='performance'&&(metric!=='price'||k==='price'))));
  const tickX=j=>clamp(X(j),L+18,R-18);
  let nt=clamp(Math.floor((R-L)/62),2,6),axisDates;
  do{
@@ -919,6 +1009,11 @@ function paintStack(node,screenWidth,key){
  let y=47,s=axis(38),guides=[],startY=45;
  for(let k=0;k<order.length;k++){
   const kind=order[k],stepwise=holderKeys.includes(kind),bars=!dual&&['ret','vol','amt'].includes(kind),price=kind==='price',cost=kind==='cost',growth=kind==='performance';
+  if(mode===0&&price){
+   const cy=cyPanel({L,R,x:X,top:y,height:Math.round(226*layoutScale),grid:axisDates.map(X),phone:true,labelWidth});
+   tracks.push({kind,cy});
+   s+=cy.svg;y=cy.bottom+22;continue
+  }
   const [label,unit]=labels[kind],unitkey=defs[kind][1],pre=defs[kind][3],signed=['performance','ret','sh','sh20','sh90','delta','rg','ng','cg'].includes(kind);
   let joins=stocks.map(i=>({ink:dual?firm[i]:shades[kind]||firm[i],read:j=>growth?windowRet(i,j):defs[kind][2](at(i,j),Q(i)[at(i,j).q]),dash:dual&&i===1?'5 2.25':''}));
   if(growth)joins.push({ink:'#c47605',read:market,dash:'5 3',extra:true});
@@ -971,13 +1066,15 @@ function paintStack(node,screenWidth,key){
   if((k+1)%5===0&&k!==order.length-1){guides.push([startY,bot+3]);s+=axis(bot+19);y+=14;startY=y-3}
  }
  let bottom=y-22;guides.push([startY,bottom+3]);s+=axis(bottom+21);let height=bottom+30;
- node.innerHTML='<svg viewBox="0 0 '+W+' '+height+'" width="'+W+'" height="'+height+'" preserveAspectRatio="xMidYMin meet" role="group" aria-label="全部指标同步走势">'+s+'<g id="stackSelection" pointer-events="none"></g></svg>';
+ node.innerHTML='<svg viewBox="0 0 '+W+' '+height+'" width="'+W+'" height="'+height+'" preserveAspectRatio="xMidYMin meet" role="group" aria-label="'+(metric==='price'?'传音日 K 与大盘走势':'全部指标同步走势')+'">'+s+'<g id="stackSelection" pointer-events="none"></g></svg>';
  return {key,L,R,dx,X,ratio,tracks,guides,bottom,text,rect,path};
 }
 
 function mDraw(){
  if(!isPhone)return;
- const stack=metric==='all';
+ const cyActive=mode===0&&(metric==='all'||metric==='price');
+ const stack=metric==='all'||cyActive;
+ $('pInfo').querySelector('span').textContent=cyActive?cyBasis().date+' 收盘为 0% · 纵轴为累计涨跌幅':'点按选日 · 左右滑动看前后 · 双指或加减号缩放';
  if($('palm').classList.contains('stacked')!==stack)stackLayout(stack);
  if(stack){drawStack();return}
  stackCache=null;
