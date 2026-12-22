@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=yes,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<title>双股行情复盘 · A 股研究</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="theme-color" content="#112846">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="description" content="传音控股、华东数控的行情、筹码、持股与公告时间线。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMSIgaGVpZ2h0PSIzMSIgdmlld0JveD0iMCAwIDMyIDMyIiBhcmlhLWhpZGRlbj0idHJ1ZSI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzMzNzVmYSIvPjxwYXRoIGQ9Ik04IDE0djEzTTE2IDV2MjFtOC0yMnYxNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxyZWN0IHg9IjUuNSIgeT0iMTciIHdpZHRoPSI1IiBoZWlnaHQ9IjciIHJ4PSIxIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjEzLjUiIHk9IjgiIHdpZHRoPSI1IiBoZWlnaHQ9IjEzIiByeD0iMSIgZmlsbD0iIzcwZWZkYiIvPjxyZWN0IHg9IjIxLjUiIHk9IjciIHdpZHRoPSI1IiBoZWlnaHQ9IjkiIHJ4PSIxIiBmaWxsPSJ3aGl0ZSIvPjwvc3ZnPg==">
+
+<link rel="stylesheet" href="./style.css">
+</head>
+<body><div id="gate"><div class="welcome">
+<svg viewBox="0 0 40 40" width="44" height="44"><rect width="40" height="40" rx="11" fill="#2463d9"/><path stroke="white" stroke-width="1.8" d="M10 15v19M20 5v26m10-25v19"/><path stroke="#fff" stroke-width="5" d="M10 18v10m20-17v9"/><path stroke="#8ff5d7" stroke-width="5" d="M20 10v15"/></svg>
+<h2>A 股研究</h2><h3>双股行情复盘</h3>
+<p id="gateMsg">正在核对可用数据…</p>
+<label class="open" for="file">选择研究数据文件</label><input id="file" type="file" accept="application/json,.json" style="max-width:100%"/>
+<p class="explain">若页面暂未配置授权数据，只有导入本地文件后才会显示图表。可用手机浏览器打开。</p>
+</div></div><div id="app" hidden>
+<noscript>该研究网站需要启用 JavaScript。可使用手机系统浏览器打开。</noscript>
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M14 4h6v6M10 14 20 4M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="i-date" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></symbol>
+</svg>
+<header><div class="frame topline">
+<div class="brand"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3375fa"/><path d="M8 14v13M16 5v21m8-22v16" stroke="#fff" stroke-width="1.5"/><rect x="5.5" y="17" width="5" height="7" rx="1" fill="white"/><rect x="13.5" y="8" width="5" height="13" rx="1" fill="#70efdb"/><rect x="21.5" y="7" width="5" height="9" rx="1" fill="white"/></svg><h1>A 股研究</h1><span id="secure">手机预览</span></div>
+<nav id="nav" aria-label="研究内容"><a href="#overview" data-area="overview" class="active">行情复盘</a><a href="#stats" data-area="stats">条件统计</a><a href="#reports" data-area="reports">股东与财报</a><a href="#news" data-area="news">事件时间线</a><a href="#methods" data-area="methods">指标口径</a></nav>
+<div class="headtools"><select id="switch" aria-label="切换研究对象"><option value="0">传音控股</option><option value="1">华东数控</option><option value="2">双股对照</option></select><button class="primary" id="export"><svg class="icon"><use href="#i-download"/></svg>导出数据</button></div>
+</div></header>
+<main class="frame">
+<div id="overview" class="anchor">
+<div class="kicker"><b>传音控股与华东数控</b><span> <b id="badge"></b></span></div>
+<div id="stockbar" role="group" aria-label="选择股票或双股对照"></div>
+<div id="insight"></div>
+<div class="board"><div id="palm">
+ <div class="pTop"><div id="pMode"></div><button id="pExpand" type="button" aria-pressed="false">放大看图</button></div>
+ <div id="metricsBar"><select id="pMetric" aria-label="指标"></select><select id="pRange" aria-label="显示区间"><option value="last">近 20 日</option><option value="5">近 5 日</option><option value="10">近 10 日</option><option value="40">近 40 日</option><option value="summer">7 至 8 月</option><option value="aug">8 月异动</option><option value="autumn">10 至 11 月</option><option value="dec">12 月对照</option><option value="local">选日前后</option><option value="all">全时段</option><option value="manual" disabled>自定义</option></select></div>
+ <div id="pTools"><button aria-label="缩小图表，显示更多交易日" id="pOut">−</button><span id="pDays"></span><button aria-label="放大图表，显示更少交易日" id="pIn">＋</button><button id="pLast">最新</button></div>
+ <div id="pLabels"></div>
+ <div id="touchGraph" tabindex="0" role="group" aria-label="点击定位，横向滑动看前后交易日，双指缩放"></div>
+ <div class="pdate"><button id="pPrev">上日</button><select id="pDate" aria-label="选中交易日"></select><button id="pNext">下日</button></div>
+ <div id="pValues"></div><div id="pRead"></div>
+ <div id="pInfo"><span>点按选日 · 左右滑动看前后 · 双指或加减号缩放</span></div>
+ <div class="panchor"><select id="pBench" aria-label="大盘选择"><option value="sse">上证指数</option><option value="hs">沪深 300</option></select><select id="pJump" aria-label="选取事件"></select></div>
+ <div id="pOther"><button id="pMore">当日明细</button><button id="pC">筹码区间</button><button id="pF">股东与财报</button></div>
+</div>
+<div class="tools">
+<div class="toolrow"><div id="presets" class="pills">
+<button data-range="all">全时段</button><button data-range="summer">7 至 8 月</button><button data-range="aug">8 月异动</button><button data-range="autumn">10 至 11 月</button><button data-range="dec">12 月对照</button><button data-range="last">近 20 日</button><button data-range="local">所选日前后</button>
+</div><div class="toolset"><select id="bench" aria-label="选择大盘基准"><option value="sse">上证指数</option><option value="hs">沪深 300</option></select><select id="jump" aria-label="按事件定位"></select></div></div>
+<div class="toolrow timeline"><div class="datewrap"><button id="prev" aria-label="上一个交易日" title="上一个交易日">上日</button><select id="date" aria-label="选择交易日"></select><button id="next" aria-label="下一个交易日" title="下一个交易日">下日</button></div><span id="startText"></span><input type="range" aria-label="交易日滑块" min="0" max="233" value="233" id="slider"><span id="endText"></span><button class="linkbutton" id="reset">最新收盘</button></div>
+</div>
+<div class="layout">
+<div class="plots">
+<div class="charthead"><div id="groups" role="group" aria-label="指标分组"><button data-group="all">全部指标</button><button data-group="market">量价</button><button data-group="cost">筹码</button><button data-group="holders">持股与经营</button></div><span class="sub">点击图表联动查看，也可用 ← → 选日</span></div>
+<div id="shortcuts"><button id="jumpDetails">当日明细</button><button id="jumpCost">成本带</button><button id="jumpStats">持股变化</button></div><div id="summary" class="summary"></div>
+<div id="legend" class="legend"></div>
+<div id="plot" tabindex="0" role="group" aria-label="分项走势，可用方向键选择日期"></div>
+<div id="chartfoot" class="caption"></div>
+</div>
+<aside id="details" aria-live="polite"></aside><div id="afterDetails"><button id="backChart">回到走势图</button></div>
+</div></div>
+</div>
+<section class="block anchor" id="stats">
+<div class="head"><div><h2>指标变化后的股价表现</h2><p id="statsNote"></p></div><div class="pills" id="horizons"><button data-h="1">后 1 日</button><button data-h="5">后 5 日</button><button data-h="10">后 10 日</button><button data-h="20">后 20 日</button></div></div>
+<div id="results"></div>
+<p class="caption">统计范围为全时段，观察期不足的日期剔除。上涨按观察期末前复权收盘价高于当日计算，跑赢按个股涨跌幅高于所选指数计算。对照组为不符合该行条件的日期。相邻窗口可能重叠，历史占比不代表未来概率。</p>
+</section>
+<section class="block anchor" id="reports">
+<div class="head"><div><h2>股东持股与财务表现</h2><p>点击报告期或报告名称打开原文。浅蓝色行标示所选交易日已公布的最新一期定期报告。</p></div><span class="stamp" id="asOf"></span></div>
+<div id="reportBody"></div>
+</section>
+<section class="block anchor" id="news">
+<div class="head"><div><h2>交易异动、行业消息与公告</h2><p>点击事件日期返回行情图，查看对应交易日和当时可用的股东名册。</p></div>
+<div class="toolset"><select id="type" aria-label="筛选事件"><option value="all">全部事件</option><option value="trade">交易异动</option><option value="report">业绩与财报</option><option value="business">行业与公告</option></select><select id="order" aria-label="事件排序"><option value="desc">从近到远</option><option value="asc">从早到晚</option></select></div></div>
+<div id="events"></div></section>
+<section class="block anchor" id="methods">
+<div class="head"><div><h2>指标口径与原始资料</h2><p>行情及估算数据来自 Wind、同花顺 iFinD。两只股票原有数据口径分别保留。</p></div></div>
+<div id="notes"></div><div id="sources"></div></section>
+<div hidden id="sourceNote"></div><footer>个股历史研究，不构成投资建议。</footer>
+</main>
+<script id="data" type="application/json"></script>
+</div><script src="./review.js"></script><script src="./load.js"></script></body></html>
