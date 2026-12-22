@@ -264,6 +264,37 @@ body.bigg #pDate{font-size:15px}#metricsBar{align-items:center} #palm button:dis
 #liveState.old{color:#714002;background:#fff1d7}#liveState button{font-size:13px;min-height:32px;padding:4px 8px;color:inherit;border-color:currentColor}
 #gate [hidden],#app [hidden]{display:none!important}#retry{font-size:16px;color:#fff;background:#195ac7;margin-top:12px}#gateNote{font-size:14px}
 @media(max-width:430px){#liveState{font-size:12px;padding:5px 7px}#liveState button{font-size:12px;flex:none}}
+/* Phone: every indicator uses the same time axis. */
+@media (max-width:1020px),(pointer:coarse) and (max-width:1280px){
+#palm.stacked #touchGraph,body.bigg #palm.stacked #touchGraph{height:auto;min-height:0;width:100%;max-width:100%;min-width:0;display:block;position:relative;overflow:visible;margin:0;touch-action:pan-y pinch-zoom}
+#palm.stacked #touchGraph svg{width:100%;height:auto;display:block;aspect-ratio:auto;max-width:100%;overflow:visible;touch-action:pan-y pinch-zoom}
+#palm.stacked #touchGraph text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums}
+#palm.stacked #pValues{display:none}
+#palm.stacked #pRead:empty{display:none}
+#palm.stacked .stackGuide{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e1e9f4;padding:7px 0 6px;margin:3px 0 6px}
+#palm.stacked .stackGuide .pdate{display:grid;grid-template-columns:minmax(0,1fr) minmax(108px,1.5fr) minmax(0,1fr);gap:7px;margin:0}
+#palm.stacked .stackGuide .pdate button,#palm.stacked #pDate{font-size:14px;min-height:35px;padding-block:4px}
+#palm.stacked #pLabels{margin:7px 0 0;gap:4px 13px;line-height:1.45}
+#palm.stacked .stackGuide .lg{font-size:12px;white-space:nowrap}
+#palm.stacked #pInfo{margin:7px 0 3px}
+#palm.stacked #pInfo span{font-size:12px}
+#palm.stacked .panchor{margin-top:10px}
+#palm.stacked .pTop{margin-bottom:8px}
+body.bigg #palm.stacked{display:block;overflow:auto;overflow-x:hidden;background:#fff;padding:calc(5px + env(safe-area-inset-top)) 9px calc(12px + env(safe-area-inset-bottom));height:100vh;height:100dvh}
+body.bigg #palm.stacked .pTop{position:sticky;top:0;min-height:45px;z-index:8;margin:0;padding:4px 0;background:white}
+body.bigg #palm.stacked .stackGuide{top:44px}
+body.bigg #palm.stacked #metricsBar{display:grid;grid-template-columns:minmax(0,1fr) minmax(113px,.68fr);margin-top:8px}
+body.bigg #palm.stacked #pTools{display:flex;margin-top:7px}
+body.bigg #palm.stacked #pLabels{display:flex}
+body.bigg #palm.stacked #pMode{font-size:15px}
+#palm.stacked .lg .dash{height:0;border-top-width:2px;border-top-style:dashed}
+}
+@media(max-height:500px) and (orientation:landscape){
+body.bigg #palm.stacked .stackGuide{position:relative;top:0}
+#palm.stacked .stackGuide .pdate{max-width:340px;flex:1}
+#palm.stacked .stackGuide{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#palm.stacked #pLabels{margin:0;flex-wrap:wrap;max-width:56%}
+}
 </style>
 </head>
 <body><div id="gate"><div class="welcome">
@@ -719,9 +750,10 @@ $('jumpStats').onclick=()=>{ $('reports').scrollIntoView({block:'start'}) };
 $('backChart').onclick=()=>document.querySelector('.tools').scrollIntoView({block:'start'});
 const n=END+1;
 const mediaPhone=window.matchMedia('(max-width:1020px),(pointer:coarse) and (max-width:1280px)');
-let isPhone=mediaPhone.matches, metric='price',expanded=false,oldScroll=0,phoneGeo=null,selectedRange='last',avoidClick=0;
-function mobileFallback(){return mode===2?'performance':'price'}
+let isPhone=mediaPhone.matches, metric='all',expanded=false,oldScroll=0,phoneGeo=null,selectedRange='last',avoidClick=0;
+function mobileFallback(){return 'all'}
 const defs={
+all:['全部指标'],
 price:['日 K 线','元',z=>z.c,2],
 performance:['区间涨跌','%',z=>z.c,2],ret:['每日涨跌','%',z=>z.ret,2],vol:['成交量','万股',z=>z.vol,0],amt:['成交额','亿元',z=>z.amt,2],v5:['放量倍数','倍',z=>z.v5,2],turn:['换手率','%',z=>z.turn,2],pos:['收盘位置','%',z=>z.pos,2],
 u:['70% 成本带宽','%',z=>z.u,3],v:['90% 成本带宽','%',z=>z.v,3],cost:['成本区间','元',z=>z.c,2],sh:['单日收窄率','%',z=>z.sh,2],sh20:['20 日收窄率','%',z=>z.sh20,2],sh90:['90% 带收窄率','%',z=>z.sh90,2],
@@ -782,7 +814,174 @@ function mExpand(value){
  if(!value)window.scrollTo(0,oldScroll);
  requestAnimationFrame(()=>{if(isPhone)mDraw()});
 }
+let stackCache=null;
+function stackLayout(all){
+ const root=$('palm'),node=$('touchGraph'),dt=root.querySelector('.pdate'),lbl=$('pLabels');
+ root.classList.toggle('stacked',all);
+ if(all){
+  const rail=document.createElement('div');
+  rail.className='stackGuide';
+  root.insertBefore(rail,node);rail.append(dt,lbl);
+  root.insertBefore($('pInfo'),rail);
+ }else{
+  root.insertBefore(lbl,node);
+  node.after(dt);
+  $('pRead').after($('pInfo'));
+  root.querySelector('.stackGuide')?.remove();
+ }
+ stackCache=null;
+}
+function drawStack(){
+ const node=$('touchGraph'),w=node.clientWidth;
+ if(!isPhone||!w)return;
+ const key=[w,mode,bench,range,left,right,expanded].join('/');
+ if(!stackCache||stackCache.key!==key||!$('stackSelection')){
+  stackCache=paintStack(node,w,key);
+ }
+ const g=stackCache;
+ phoneGeo={L:g.L*g.ratio,R:g.R*g.ratio,dx:g.dx*g.ratio,w,left,right,X:j=>g.X(j)*g.ratio};
+ $('pMode').textContent=names[mode]+' · '+dates[day].slice(0,4);
+ $('pRange').value=selectedRange;$('pMetric').value='all';$('pDate').value=String(day);$('pBench').value=bench;
+ const ev=filteredEvents().find(e=>e.j===day);
+ $('pJump').value=ev?ev.i+'-'+ev.j:'';
+ $('pDays').textContent=dates[left].slice(5).replace('-','/')+' 至 '+dates[right].slice(5).replace('-','/')+' · '+(right-left+1)+' 日';
+ $('pIn').disabled=(right-left+1)<=5;$('pOut').disabled=(right-left+1)===n;$('pNext').disabled=day===END;$('pPrev').disabled=!day;
+ $('pLabels').innerHTML=indices().map(i=>legend(firm[i],names[i],mode===2&&i===1?'dash':'')).join('')+legend(C.amber,brief(),'dash');
+ $('pRead').textContent='';
+ const x=g.X(day),t=clamp(x,g.L+22,g.R-22);
+ let buf=g.path(g.guides.map(([a,b])=>'M'+ff(x)+' '+ff(a)+'V'+ff(b)).join(' '),'#365c9a',.92,'3 3');
+ buf+=g.rect(t-24,1,48,21,'#23599e',4)+g.text(t,16,dates[day].slice(5).replace('-','/'),'#fff',11.6,660,'middle');
+ for(const track of g.tracks){
+  track.joins.forEach((line,i)=>{
+   let v=line.read(day),ink=line.ink;
+   if(!line.extra){
+    const txt=track.fmt(v);
+    const fs=track.small?10.6:11.8;
+    let color=mode!==2&&track.signed?dtcolor(v):ink;
+    if(mode!==2&&track.kind==='price')color=dtcolor(at(mode,day).ret);
+    const size=Math.min(fs,(track.labelWidth-3)/(txt.length*.62));
+    buf+=g.text(1,track.ly+i*track.row,txt,color,size,660,'start','mTrackValue');
+   }
+   if(track.kind==='price'){let z=at(mode,day);ink=dtcolor(z.c-z.o)}
+   if(track.bars&&mode!==2){let z=at(mode,day);ink=dtcolor(track.kind==='ret'?z.ret:z.c-z.o)}
+   buf+='<circle cx="'+ff(x)+'" cy="'+ff(track.Y(v))+'" r="'+(track.small?2.55:3.1)+'" stroke="'+ink+'" fill="#fff" stroke-width="1.65"/>';
+  })
+ }
+ $('stackSelection').innerHTML=buf;
+}
+function paintStack(node,screenWidth,key){
+ const dual=mode===2,stocks=indices(),N=right-left+1,
+ W=clamp(screenWidth,295,685),small=W<338,ratio=screenWidth/W,
+ labelWidth=small?62:W>=520?89:72,
+ L=labelWidth+(small?41:48),R=W-9,dx=(R-L)/N,
+ X=j=>L+dx*(j-left+.5),base=windowBase(),J=Array.from({length:N},(_,i)=>left+i),
+ market=j=>rel(H[j][bench],base<0?refPrice():H[base][bench]),
+ narrow=dx<2,tracks=[];
+ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const text=(x,y,txt,c='#536a86',size=11,b=450,anchor='start',cls='')=>'<text class="'+cls+'" x="'+ff(x)+'" y="'+ff(y)+'" fill="'+c+'" text-anchor="'+anchor+'" font-size="'+size+'" font-weight="'+b+'">'+esc(txt)+'</text>';
+ const rect=(x,y,w,h,fill,r=0,stroke='none',sw=.75)=>'<rect x="'+ff(x)+'" y="'+ff(y)+'" width="'+ff(w)+'" height="'+ff(h)+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+ const path=(d,col,sw=1,dash='',fill='none')=>'<path d="'+d+'" stroke="'+col+'" stroke-width="'+sw+'" fill="'+fill+'" stroke-dasharray="'+dash+'" stroke-linejoin="round" stroke-linecap="round"/>';
+ const ln=(x,y,xx,yy,col='#dbe4f0',sw=.7,dash='')=>path('M'+ff(x)+' '+ff(y)+'L'+ff(xx)+' '+ff(yy),col,sw,dash);
+ const labels={price:['日 K 线','收盘 / 元'],performance:['区间涨跌','累计 %'],ret:['日涨跌幅','较前收 %'],vol:['成交量','万股'],v5:['放量倍数','前 5 日均量'],turn:['换手率','%'],pos:['收盘位置','低位 ≤ 30%'],amt:['成交额','亿元'],u:['70% 带宽','越小越集中'],v:['90% 带宽','越小越集中'],cost:['成本区间','收盘 / 元'],sh:['单日收窄','70% 成本带'],sh20:['20 日收窄','70% 成本带'],sh90:['20 日收窄','90% 成本带'],delta:['中位偏离','收盘对成本'],ip:['机构占比','筛选口径 %'],sp:['社保组合','111 和 113'],tp:['流通前十','占流通股 %'],hh:['股东户数','户'],avg:['户均持股','股'],rg:['营收同比','累计 %'],ng:['归母同比','累计 %'],cg:['扣非同比','累计 %'],ocf:['经营净现金流','亿元']};
+ const shades={u:C.blue,v:C.purple,v5:C.purple,turn:C.teal,pos:C.sky,ip:C.blue,sp:C.teal,tp:C.purple,hh:'#b36411',avg:C.sky,rg:C.blue,ng:C.pink,cg:C.teal,sh:C.teal,sh20:C.teal,sh90:C.purple,delta:C.purple,ocf:C.purple};
+ const order=['price','performance','ret','vol','v5','turn','pos','amt','u','v','cost','sh','sh20','sh90','delta','ip','sp','tp','hh','avg','rg','ng','cg','ocf'].filter(k=>metricOptions().includes(k));
+ const tickX=j=>clamp(X(j),L+18,R-18);
+ let nt=clamp(Math.floor((R-L)/62),2,6),axisDates;
+ do{
+  axisDates=[...new Set(Array.from({length:nt+1},(_,i)=>left+Math.round(i*(N-1)/nt)))];
+  if(axisDates.every((j,i)=>!i||tickX(j)-tickX(axisDates[i-1])>=44))break;
+  nt--;
+ }while(nt>=2);
+ const axis=y=>axisDates.map(j=>text(tickX(j),y,dates[j].slice(5).replace('-','/'),'#566f90',small?10.8:11.5,500,'middle')).join('');
+ const niceStep=x=>{const p=10**Math.floor(Math.log10(Math.max(x,1e-7)));return ([1,1.5,2,2.5,3,4,5,6,8,10].find(v=>v*p>=x)||10)*p};
+ const axisVal=(v,step,kind)=>{
+  if(Math.abs(v)<1e-7)return '0';
+  if(Math.abs(v)>=10000&&kind!=='vol')return String(ff(v/1e4,2))+'万';
+  if(Math.abs(v)>=10000&&kind==='vol')return String(ff(v,0));
+  return String(ff(v,step<.01?4:step<.1?3:step<1?2:1))
+ };
+ function limits(vals,kind){
+  let a=Math.min(...vals),b=Math.max(...vals);
+  const pos=['vol','turn','v5','amt'].includes(kind);
+  if(pos){a=0;b=Math.max(b,kind==='v5'?5:0)}
+  if(['performance','ret','pos','sh','sh20','sh90','delta'].includes(kind)){a=Math.min(a,0);b=Math.max(b,kind==='pos'?30:0)}
+  if(Math.abs(b-a)<1e-7){const h=Math.max(.01,Math.abs(b)*.04);a-=h;b+=h}
+  let gap=b-a,pad=gap*.08;
+  const step=niceStep(gap/(kind==='price'||kind==='performance'?3.7:2.6));
+  let hi=pos?Math.ceil(b/step)*step:b+pad,lo=pos?0:a-pad;
+  const ticks=[];
+  for(let v=Math.ceil((lo-1e-10)/step)*step;v<=hi+1e-9&&ticks.length<7;v+=step)ticks.push(v);
+  const keep=ticks.length>5?ticks.filter((_,j)=>j%2===0):ticks;
+  return {lo,hi,step,ticks:keep}
+ }
+ const blockWidth=R-L;
+ const layoutScale=clamp(blockWidth/260,.86,1.8)*(expanded?1.2:1);
+ let y=47,s=axis(38),guides=[],startY=45;
+ for(let k=0;k<order.length;k++){
+  const kind=order[k],stepwise=holderKeys.includes(kind),bars=!dual&&['ret','vol','amt'].includes(kind),price=kind==='price',cost=kind==='cost',growth=kind==='performance';
+  const [label,unit]=labels[kind],unitkey=defs[kind][1],pre=defs[kind][3],signed=['performance','ret','sh','sh20','sh90','delta','rg','ng','cg'].includes(kind);
+  let joins=stocks.map(i=>({ink:dual?firm[i]:shades[kind]||firm[i],read:j=>growth?windowRet(i,j):defs[kind][2](at(i,j),Q(i)[at(i,j).q]),dash:dual&&i===1?'5 2.25':''}));
+  if(growth)joins.push({ink:'#c47605',read:market,dash:'5 3',extra:true});
+  if(cost)joins.push({ink:'#bc6505',read:j=>at(mode,j).p50now??at(mode,j).p50,dash:'4 2',extra:true});
+  let vals=joins.flatMap(ln=>J.map(ln.read));
+  if(cost)vals.push(...J.flatMap(j=>[at(mode,j).l90,at(mode,j).h90]));
+  if(price)vals.push(...J.flatMap(j=>[at(mode,j).l,at(mode,j).h]));
+  const {lo,hi,ticks,step}=limits(vals,kind);
+  const hh=Math.round((growth||price?174:cost?157:stepwise?85:dual?108:95)*layoutScale);
+  const top=y,bot=y+hh,Y=v=>top+hh*(hi-v)/(hi-lo);
+  const row=small?14:16,lines=dual?4:3;
+  const y0=top+(hh-(lines-1)*row)*.5+4;
+  s+='<g data-track="'+kind+'" role="img" aria-label="'+label+'">';
+  s+=text(1,y0,label,'#193451',kind==='ocf'?(small?9.6:11.25):(small?11.1:12.5),690,'start','mTrackName');
+  s+=text(1,y0+row,unit,'#526989',small?9.45:10.6,460,'start','mTrackUnit');
+  const fmt=v=>(signed?sg(v,pre):sf(v,pre))+(unitkey==='%'?'%':kind==='v5'?'×':'');
+  tracks.push({joins,Y,kind,signed,fmt,ly:y0+row*2,row,small,labelWidth,bars});
+  for(const j of axisDates)s+=ln(X(j),top,X(j),bot,'#e3ebf4',.65);
+  for(const v of ticks){
+   const py=Y(v);s+=ln(L,py,R,py,Math.abs(v)<1e-8?'#acbdd1':'#dae5f0',.7);
+   s+=text(L-6,py+3.5,axisVal(v,step,kind),'#5b728b',small?9.9:10.7,450,'end','mTick')
+  }
+  if(kind==='pos'||kind==='v5'){const v=kind==='pos'?30:5;s+=ln(L,Y(v),R,Y(v),'#bd710e',1,'4 3')}
+  if(cost){
+   for(const [u,l,c] of [['h90','l90','#e7e6fb'],['h70','l70','#c3dcff']]){
+    const pts=J.map(j=>[X(j),Y(at(mode,j)[u])]).concat(J.slice().reverse().map(j=>[X(j),Y(at(mode,j)[l])]));
+    s+=path(pts.map(([x,v],i)=>(i?'L':'M')+ff(x)+' '+ff(v)).join('')+'Z','none',0,'',c)
+   }
+  }
+  if(price||bars){
+   const bw=clamp(dx*.67,.48,19);
+   for(const j of J){
+    const z=at(mode,j),ox=X(j),c=dtcolor(kind==='ret'?z.ret:z.c-z.o);
+    if(price){
+     s+=ln(ox,Y(z.h),ox,Y(z.l),c,narrow?.55:1.04);
+     const body=Math.abs(Y(z.c)-Y(z.o));
+     if(body<.55)s+=ln(ox-bw/2,Y(z.c),ox+bw/2,Y(z.c),c,narrow?.7:1.3);
+     else s+=rect(ox-bw/2,Math.min(Y(z.o),Y(z.c)),bw,body,z.c>z.o&&bw>1.95?'white':c,0,c,narrow?.25:1)
+    }else{
+     let yy=Y(joins[0].read(j));s+=rect(ox-bw/2,Math.min(yy,Y(0)),bw,Math.max(.55,Math.abs(yy-Y(0))),c)
+    }
+   }
+  }else{
+   for(const q of joins){
+    let d=J.map((j,i)=>{const x=ff(X(j)),py=ff(Y(q.read(j)));return i?(stepwise?'H'+x+'V'+py:'L'+x+' '+py):'M'+x+' '+py}).join('');
+    s+=path(d,q.ink,q.extra?1.36:narrow?1.28:1.85,q.dash)
+   }
+  }
+  s+='</g>';y=bot+22;
+  if((k+1)%5===0&&k!==order.length-1){guides.push([startY,bot+3]);s+=axis(bot+19);y+=14;startY=y-3}
+ }
+ let bottom=y-22;guides.push([startY,bottom+3]);s+=axis(bottom+21);let height=bottom+30;
+ node.innerHTML='<svg viewBox="0 0 '+W+' '+height+'" width="'+W+'" height="'+height+'" preserveAspectRatio="xMidYMin meet" role="group" aria-label="全部指标同步走势">'+s+'<g id="stackSelection" pointer-events="none"></g></svg>';
+ return {key,L,R,dx,X,ratio,tracks,guides,bottom,text,rect,path};
+}
+
 function mDraw(){
+ if(!isPhone)return;
+ const stack=metric==='all';
+ if($('palm').classList.contains('stacked')!==stack)stackLayout(stack);
+ if(stack){drawStack();return}
+ stackCache=null;
+
  const node=$('touchGraph'),w=node.clientWidth,h=node.clientHeight;
  if(!isPhone||!w||!h)return;
  if(!metricOptions().includes(metric))metric=mobileFallback();
